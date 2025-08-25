@@ -11,17 +11,17 @@
   <!-- Optional attribute type can be: website, bugtracker, or repository -->
   <!-- Example: -->
   <!-- <url type="website">http://wiki.ros.org/mimu_calibrate</url> -->
-
-  <depend>rospy</depend>
   <depend>rqt_gui</depend>
   <depend>rqt_gui_py</depend>
   <depend>std_msgs</depend>
   <depend>std_srvs</depend>
   <depend>sensor_msgs</depend>
-  <buildtool_depend>catkin</buildtool_depend>
+  <depend>rclpy</depend>
+  <buildtool_depend>ament_cmake</buildtool_depend>
   <build_depend>message_generation</build_depend>
   <exec_depend>message_runtime</exec_depend>
   <export>
       <rqt_gui plugin="${prefix}/plugin.xml"/>
+    <build_type>ament_cmake</build_type>
   </export>
 </package>

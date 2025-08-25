@@ -6,8 +6,8 @@ from sensor_msgs.msg import PointCloud2
 class CloudScale:
     def __init__(self):
         self.scale = rospy.get_param("~scale",1e6)
-        self.sub = rospy.Subscriber("in", PointCloud2, self.callback, queue_size=5)
-        self.pub = rospy.Publisher("out", PointCloud2, queue_size=5)
+        self.sub = node.create_subscription(PointCloud2, "in", self.callback, queue_size=5)
+        self.pub = node.create_publisher(PointCloud2, queue_size=5, "out")
 
     def callback(self, cloud:PointCloud2):
         nums = np.frombuffer(cloud.data, dtype=np.float32)
@@ -16,6 +16,7 @@ class CloudScale:
         self.pub.publish(cloud)
 
 if __name__ == '__main__':
-    rospy.init_node("cloud_scale")
+    rclpy.init()
+    node = rclpy.create_node("cloud_scale")
     CloudScale()
     rospy.spin()

@@ -32,7 +32,7 @@ class UniqueCloud:
         self.proximity = proximity
         self.points = []
         self.tree = None
-        self.pub = rospy.Publisher(pub_name, PointCloud2, queue_size=5)
+        self.pub = node.create_publisher(PointCloud2, queue_size=5, pub_name)
 
     def add_point(self, point):
         self.points.append(point)
@@ -53,7 +53,7 @@ class CollateNode:
     SAMPLE_INTERVAL = rospy.Duration.from_sec(0.1)
     def __init__(self):
         self.proximity = rospy.get_param("~proximity", 5e-6)
-        self.mag_sub = rospy.Subscriber("magnetic_raw", MagneticField, self.mag_callback, queue_size=5)
+        self.mag_sub = node.create_subscription(MagneticField, "magnetic_raw", self.mag_callback, queue_size=5)
         self.paired_sub = message_filters.ApproximateTimeSynchronizer(
             (message_filters.Subscriber("imu_raw", Imu),
             message_filters.Subscriber("magnetic_raw", MagneticField)),
@@ -93,6 +93,7 @@ class CollateNode:
 
 
 if __name__ == '__main__':
-    rospy.init_node("collate")
+    rclpy.init()
+    node = rclpy.create_node("collate")
     CollateNode()
     rospy.spin()

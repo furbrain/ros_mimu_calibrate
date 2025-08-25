@@ -14,11 +14,11 @@ class VarianceCalc:
         self.accel_data = []
         self.gyro_data = []
 
-        self.imu_sub = rospy.Subscriber("imu_raw", Imu, self.imu_callback)
-        self.mag_sub = rospy.Subscriber("magnetic_raw", MagneticField, self.mag_callback)
+        self.imu_sub = node.create_subscription(Imu, "imu_raw", self.imu_callback)
+        self.mag_sub = node.create_subscription(MagneticField, "magnetic_raw", self.mag_callback)
 
-        self.start_recording_srv = rospy.Service("start_recording", Trigger, self.start_recording)
-        self.get_variance_srv = rospy.Service("get_variance", Trigger, self.get_variance)
+        self.start_recording_srv = node.create_service(Trigger, "start_recording", self.start_recording)
+        self.get_variance_srv = node.create_service(Trigger, "get_variance", self.get_variance)
 
     def imu_callback(self, imu_data: Imu):
         if self.recording:
@@ -49,6 +49,7 @@ class VarianceCalc:
         return TriggerResponse(True, "Variance calculated")
 
 if __name__=="__main__":
-    rospy.init_node("variance")
+    rclpy.init()
+    node = rclpy.create_node("variance")
     calc=VarianceCalc()
     rospy.spin()

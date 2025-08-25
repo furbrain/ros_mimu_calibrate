@@ -12,13 +12,13 @@ ROLLING_BUF_SIZE = 25
 
 class CalibrateNode:
     def __init__(self):
-        self.cal_pub = rospy.Publisher("calibrated_magnetic_points", PointCloud2, queue_size=5)
+        self.cal_pub = node.create_publisher(PointCloud2, queue_size=5, "calibrated_magnetic_points")
         self.subs = [
-            rospy.Subscriber("all_magnetic_points", PointCloud2, self.all_mag_cb, queue_size=5),
-            rospy.Subscriber("paired_magnetic_points", PointCloud2, self.paired_mag_cb, queue_size=5),
-            rospy.Subscriber("paired_accel_points", PointCloud2, self.paired_accel_cb, queue_size=5),
+            node.create_subscription(PointCloud2, "all_magnetic_points", self.all_mag_cb, queue_size=5),
+            node.create_subscription(PointCloud2, "paired_magnetic_points", self.paired_mag_cb, queue_size=5),
+            node.create_subscription(PointCloud2, "paired_accel_points", self.paired_accel_cb, queue_size=5),
         ]
-        self.cal_svr = rospy.Service("calibrate", Trigger, self.handle_calibrate)
+        self.cal_svr = node.create_service(Trigger, "calibrate", self.handle_calibrate)
         self.all_mag_cloud = np.empty((0,3))
         self.paired_mag_cloud = np.empty((0,3))
         self.paired_accel_cloud = np.empty((0,3))
@@ -72,6 +72,7 @@ class CalibrateNode:
         return TriggerResponse(True, "Calibration completed")
 
 if __name__ == '__main__':
-    rospy.init_node("calibrater")
+    rclpy.init()
+    node = rclpy.create_node("calibrater")
     CalibrateNode()
     rospy.spin()

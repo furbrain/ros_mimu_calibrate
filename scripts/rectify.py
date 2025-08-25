@@ -19,8 +19,8 @@ def flatten(lst: list):
 
 class RectifyMagNode:
     def __init__(self):
-        self.pub = rospy.Publisher("magnetic_rect", MagneticField, queue_size=5)
-        self.mag_sub = rospy.Subscriber("magnetic_raw", MagneticField, self.mag_callback, queue_size=5)
+        self.pub = node.create_publisher(MagneticField, queue_size=5, "magnetic_rect")
+        self.mag_sub = node.create_subscription(MagneticField, "magnetic_raw", self.mag_callback, queue_size=5)
         self.sensor = sensor_from_param("calibration/magnetic/sensor")
         self.mag_cov = flatten(rospy.get_param("calibration/magnetic/cov", [0.0]*9))
         self.time_offset = rospy.Duration(rospy.get_param("calibration/time_offset",0.0))
@@ -35,8 +35,8 @@ class RectifyMagNode:
 
 class RectifyImuNode:
     def __init__(self):
-        self.pub = rospy.Publisher("imu_rect", Imu, queue_size=5)
-        self.mag_sub = rospy.Subscriber("imu_raw", Imu, self.mag_callback, queue_size=5)
+        self.pub = node.create_publisher(Imu, queue_size=5, "imu_rect")
+        self.mag_sub = node.create_subscription(Imu, "imu_raw", self.mag_callback, queue_size=5)
         self.time_offset = rospy.Duration(rospy.get_param("calibration/time_offset",0.0))
         self.accel_sensor = sensor_from_param("calibration/accel/sensor")
         self.accel_cov = flatten(rospy.get_param("calibration/accel/cov", [0.0]*9))
@@ -57,7 +57,8 @@ class RectifyImuNode:
                          angular_velocity_covariance = self.gyro_cov)
 
 if __name__=="__main__":
-    rospy.init_node("mimu_rect")
+    rclpy.init()
+    node = rclpy.create_node("mimu_rect")
     RectifyMagNode()
     RectifyImuNode()
     rospy.spin()
