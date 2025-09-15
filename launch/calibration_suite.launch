@@ -1,27 +1,29 @@
 <launch>
 <arg name="mag_axes" default="+X+Y+Z"/>
 <arg name="accel_axes" default="+X+Y+Z"/>
-<arg name="gyro_axes" default="$(arg accel_axes)"/>
-<node name="collate" pkg="mimu_calibrate" type="collate.py">
+<arg name="gyro_axes" default="$(var accel_axes)"/>
+
+<remap from="cal/imu_raw" to="imu_raw" />
+<remap from="cal/mag_raw" to="mag_raw" />
+
+<node name="collate" pkg="mimu_calibrate" exec="collate" namespace="cal">
 </node>
-<node name="calibrate" pkg="mimu_calibrate" type="calibrate.py">
+<node name="calibrate" pkg="mimu_calibrate" exec="calibrate" namespace="cal">
   <remap from="all_magnetic_points" to="collate/all_magnetic_points"/>
   <remap from="paired_magnetic_points" to="collate/paired_magnetic_points"/>
   <remap from="paired_accel_points" to="collate/paired_accel_points"/>
-  <param name="~mag_axes" value="$(arg mag_axes)"/>
-  <param name="~accel_axes" value="$(arg accel_axes)"/>
-  <param name="~gyro_axes" value="$(arg gyro_axes)"/>
+  <param name="~mag_axes" value="$(var mag_axes)"/>
+  <param name="~accel_axes" value="$(var accel_axes)"/>
+  <param name="~gyro_axes" value="$(var gyro_axes)"/>
 </node>
-<node name="variance" pkg="mimu_calibrate" type="variance.py">
+<node name="variance" pkg="mimu_calibrate" exec="variance" namespace="cal">
 </node>
-<node name="$(anon scale1)" pkg="mimu_calibrate" type="cloud_scale.py">
+<node name="$(anon scale1)" pkg="mimu_calibrate" exec="cloud_scale" namespace="cal">
   <remap from="in" to="collate/all_magnetic_points"/>
   <remap from="out" to="all_scaled_mag_points"/>
 </node>
-<node name="$(anon scale2)" pkg="mimu_calibrate" type="cloud_scale.py">
+<node name="$(anon scale2)" pkg="mimu_calibrate" exec="cloud_scale" namespace="cal">
   <remap from="in" to="calibrated_magnetic_points"/>
   <remap from="out" to="calibrated_scaled_mag_points"/>
 </node>
-<node name="rqt" pkg="rqt_gui" type="rqt_gui" args="--standalone calibrate" required="true"/>
-<node name="rviz" pkg="rviz" type="rviz" args="-d $(find mimu_calibrate)/resources/calibrate.rviz" required="true"/>
 </launch>

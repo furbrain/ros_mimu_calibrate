@@ -51,10 +51,11 @@ class UniqueCloud:
 
 class CollateNode(rclpy.node.Node):
     SAMPLE_INTERVAL = rclpy.time.Duration(seconds=0.1)
+    SAMPLE_INTERVALx2 = rclpy.time.Duration(seconds=0.2) # because Duration has neither add nor multiply
     def __init__(self):
         super().__init__("collate")
         self.declare_parameter("proximity", 5e-6)
-        self.proximity = self.get_parameter("proximity")
+        self.proximity = self.get_parameter("proximity").value
         self.mag_sub = self.create_subscription(MagneticField, "magnetic_raw", self.mag_callback, 5)
         self.paired_sub = message_filters.ApproximateTimeSynchronizer(
             (message_filters.Subscriber(self, Imu, "imu_raw"),
@@ -74,11 +75,11 @@ class CollateNode(rclpy.node.Node):
         self.all_mag_cloud.publish(self.get_clock().now())
 
     def paired_callback(self, imu_data: Imu, magnetic_data: MagneticField):
-        stamp = imu_data.header.stamp
-        rospy.loginfo(f"got paired data: {stamp}")
+        stamp = rclpy.time.Time.from_msg(imu_data.header.stamp)
+        self.get_logger().debug(f"got paired data: {stamp}")
         if self.last_ts + self.SAMPLE_INTERVAL < stamp:
-            rospy.loginfo("new data")
-            if self.last_ts + self.SAMPLE_INTERVAL * 2 < stamp:
+            self.get_logger().debug("new data")
+            if self.last_ts + self.SAMPLE_INTERVALx2 < stamp:
                 self.last_ts = stamp
             else:
                 self.last_ts += self.SAMPLE_INTERVAL
@@ -90,8 +91,8 @@ class CollateNode(rclpy.node.Node):
                 if self.paired_mag_cloud.novel(mag) and self.paired_accel_cloud.novel(accel):
                     self.paired_mag_cloud.add_point(mag)
                     self.paired_accel_cloud.add_point(accel)
-            self.paired_mag_cloud.publish(stamp=stamp)
-            self.paired_accel_cloud.publish(stamp=stamp)
+            self.paired_mag_cloud.publish(ts=stamp)
+            self.paired_accel_cloud.publish(ts=stamp)
 
 def main():
     rclpy.init()

@@ -1,0 +1,85 @@
+launch:
+- arg:
+    name: ns
+    default: ""
+
+- arg:
+    name: mag_axes
+    default: "+X+Y+Z"
+
+- arg:
+    name: accel_axes
+    default: "+X+Y+Z"
+
+- arg:
+    name: gyro_axes
+    default: $(var accel_axes)
+
+- group:
+    - push_ros_namespace: 
+        namespace: cal
+    - node:
+        name: collate
+        pkg: mimu_calibrate
+        exec: collate
+        remap:
+            - from: imu_raw
+              to: "$(var ns)/imu_raw"
+            - from: magnetic_raw
+              to: "$(var ns)/mag_raw"
+
+    - node:
+        name: calibrate
+        pkg: mimu_calibrate
+        exec: calibrate
+        remap:
+            - from: all_magnetic_points
+              to: collate/all_magnetic_points
+            - from: paired_magnetic_points
+              to: collate/paired_magnetic_points
+            - from: paired_accel_points
+              to: collate/paired_accel_points
+        param:
+            - name: mag_axes
+              value: $(var mag_axes)
+            - name: accel_axes
+              value: $(var accel_axes)
+            - name: gyro_axes
+              value: $(var gyro_axes)
+    - node:
+        name: variance
+        pkg: mimu_calibrate
+        exec: variance  
+        remap:
+            - from: imu_raw
+              to: "$(var ns)/imu_raw"
+            - from: magnetic_raw
+              to: "$(var ns)/mag_raw"
+    - node:
+        name: scale_all_mag
+        pkg: mimu_calibrate
+        exec: cloud_scale
+        remap:
+            - from: in
+              to: collate/all_magnetic_points
+            - from: out
+              to: all_scaled_mag_points
+    - node:
+        name: scale_cal_mag
+        pkg: mimu_calibrate
+        exec: cloud_scale
+        remap:
+            - from: in
+              to: calibrated_magnetic_points
+            - from: out
+              to: calibrated_scaled_mag_points
+    - node:
+        name: scaled_marker
+        pkg: mimu_calibrate
+        exec: scaled_marker
+        remap:
+            - from: imu_raw
+              to: "$(var ns)/imu_raw"
+            - from: mag_raw
+              to: "$(var ns)/mag_raw"
+

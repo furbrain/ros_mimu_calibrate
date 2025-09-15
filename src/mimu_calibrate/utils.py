@@ -22,9 +22,9 @@ def create_cloud_xyz32(points: np.ndarray,
     if frame_id is None:
         frame_id = "map"
     header = Header(frame_id="map", stamp=stamp.to_msg())
-    fields = [PointField('x', 0, PointField.FLOAT32, 1),
-              PointField('y', 4, PointField.FLOAT32, 1),
-              PointField('z', 8, PointField.FLOAT32, 1)]
+    fields = [PointField(name='x', offset=0, datatype=PointField.FLOAT32, count=1),
+              PointField(name='y', offset=4, datatype=PointField.FLOAT32, count=1),
+              PointField(name='z', offset=8, datatype=PointField.FLOAT32, count=1)]
     data = points.astype(np.float32).tobytes()
     return PointCloud2(header=header,
                        height=1,

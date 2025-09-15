@@ -8,7 +8,7 @@ class CloudScale(rclpy.node.Node):
     def __init__(self):
         super().__init__("cloud_scale")
         self.declare_parameter("scale", 1e6)
-        self.scale = self.get_parameter("scale")
+        self.scale = self.get_parameter("scale").value
         self.sub = self.create_subscription(PointCloud2, "in", self.callback, 5)
         self.pub = self.create_publisher(PointCloud2, "out", 5)
 

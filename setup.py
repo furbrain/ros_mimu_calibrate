@@ -27,6 +27,7 @@ setup(
             'collate = mimu_calibrate.collate:main',
             'rectify = mimu_calibrate.rectify:main',
             'variance = mimu_calibrate.variance:main',
+            'scaled_marker = mimu_calibrate.scaled_marker:main',
         ],
     },
 )
