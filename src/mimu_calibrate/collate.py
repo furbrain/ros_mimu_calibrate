@@ -7,6 +7,8 @@ import rclpy
 import rclpy.node
 from scipy.spatial import KDTree
 from sensor_msgs.msg import PointCloud2, Imu, MagneticField
+from std_msgs.msg import Header
+from std_srvs.srv import Trigger, Trigger_Response, Trigger_Request
 from mimu_calibrate.utils import create_cloud_xyz32, vector_as_list
 import message_filters
 
@@ -45,9 +47,13 @@ class UniqueCloud:
         d, i = self.tree.query(point, distance_upper_bound=self.proximity)
         return d > self.proximity
 
-    def publish(self, ts: rclpy.time.Time):
-        cloud = create_cloud_xyz32(np.array(self.points), ts)
+    def publish(self, header: Header):
+        cloud = create_cloud_xyz32(np.array(self.points), header)
         self.pub.publish(cloud)
+        
+    def reset(self):
+        self.points = []
+        self.tree = None
 
 class CollateNode(rclpy.node.Node):
     SAMPLE_INTERVAL = rclpy.time.Duration(seconds=0.1)
@@ -65,6 +71,7 @@ class CollateNode(rclpy.node.Node):
         self.all_mag_cloud = UniqueCloud(proximity=self.proximity, pub_name="~/all_magnetic_points", node=self)
         self.paired_mag_cloud = UniqueCloud(proximity=self.proximity, pub_name="~/paired_magnetic_points", node=self)
         self.paired_accel_cloud = UniqueCloud(proximity=1, pub_name="~/paired_accel_points", node=self)
+        self.reset_service = self.create_service(Trigger, "reset", self.reset)
         self.last_ts = self.get_clock().now()
         self.movement_detector = MovementDetector()
 
@@ -72,7 +79,7 @@ class CollateNode(rclpy.node.Node):
         point = vector_as_list(mag_data.magnetic_field)
         if self.all_mag_cloud.novel(point):
             self.all_mag_cloud.add_point(point)
-        self.all_mag_cloud.publish(self.get_clock().now())
+        self.all_mag_cloud.publish(mag_data.header)
 
     def paired_callback(self, imu_data: Imu, magnetic_data: MagneticField):
         stamp = rclpy.time.Time.from_msg(imu_data.header.stamp)
@@ -91,8 +98,16 @@ class CollateNode(rclpy.node.Node):
                 if self.paired_mag_cloud.novel(mag) and self.paired_accel_cloud.novel(accel):
                     self.paired_mag_cloud.add_point(mag)
                     self.paired_accel_cloud.add_point(accel)
-            self.paired_mag_cloud.publish(ts=stamp)
-            self.paired_accel_cloud.publish(ts=stamp)
+            self.paired_mag_cloud.publish(imu_data.header)
+            self.paired_accel_cloud.publish(imu_data.header)
+            
+    def reset(self, req: Trigger_Request, response: Trigger_Response):
+        self.all_mag_cloud.reset()
+        self.paired_mag_cloud.reset()
+        self.paired_accel_cloud.reset()
+        response.success = True
+        response.message = "Calibration sample reset"
+        return response
 
 def main():
     rclpy.init()

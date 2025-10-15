@@ -63,9 +63,9 @@ def main():
     rclpy.init()
     node = rclpy.create_node("mimu_rect")
     node.declare_parameter('cal_file', "")
-    fname = node.get_parameter("cal_file").get_parameter_value().string_value
+    fname = node.get_parameter("cal_file").value
     if not fname:
-        fname = os.environ['HOME']+'/.ros/calibration.yaml'
+        fname = os.environ['HOME']+'/.ros/imu_calibration.yaml'
     with open(fname,"r") as f:
         cal_data = yaml.safe_load(f)
     mag_node = RectifyMagNode(node, cal_data)

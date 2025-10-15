@@ -46,15 +46,15 @@ launch:
               value: $(var accel_axes)
             - name: gyro_axes
               value: $(var gyro_axes)
-    - node:
-        name: variance
-        pkg: mimu_calibrate
-        exec: variance  
-        remap:
-            - from: imu_raw
-              to: "$(var ns)/imu_raw"
-            - from: magnetic_raw
-              to: "$(var ns)/mag_raw"
+#    - node:
+#        name: variance
+#        pkg: mimu_calibrate
+#        exec: variance  
+#        remap:
+#            - from: imu_raw
+#              to: "$(var ns)/imu_raw"
+#            - from: magnetic_raw
+#              to: "$(var ns)/mag_raw"
     - node:
         name: scale_all_mag
         pkg: mimu_calibrate

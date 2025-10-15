@@ -8,7 +8,7 @@ from std_msgs.msg import Header
 
 
 def create_cloud_xyz32(points: np.ndarray,
-                       stamp: rclpy.time.Time,
+                       header: Header,
                        frame_id: Optional[str]=None,
                        ):
     """
@@ -19,9 +19,6 @@ def create_cloud_xyz32(points: np.ndarray,
     @return: The point cloud.
     @rtype:  L{sensor_msgs.msg.PointCloud2}
     """
-    if frame_id is None:
-        frame_id = "map"
-    header = Header(frame_id="map", stamp=stamp.to_msg())
     fields = [PointField(name='x', offset=0, datatype=PointField.FLOAT32, count=1),
               PointField(name='y', offset=4, datatype=PointField.FLOAT32, count=1),
               PointField(name='z', offset=8, datatype=PointField.FLOAT32, count=1)]
