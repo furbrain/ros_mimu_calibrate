@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 from collections import deque
 from typing import Optional
 
@@ -13,7 +14,7 @@ from mimu_calibrate.utils import create_cloud_xyz32, vector_as_list
 import message_filters
 
 class MovementDetector:
-    NUM_READINGS = 15
+    NUM_READINGS = 50
     MAX_READINGS = np.array([6*1e-6]*3 + [1.0]*3 + [0.1]*3)
     def __init__(self):
         self.index = 0
@@ -83,9 +84,7 @@ class CollateNode(rclpy.node.Node):
 
     def paired_callback(self, imu_data: Imu, magnetic_data: MagneticField):
         stamp = rclpy.time.Time.from_msg(imu_data.header.stamp)
-        self.get_logger().debug(f"got paired data: {stamp}")
         if self.last_ts + self.SAMPLE_INTERVAL < stamp:
-            self.get_logger().debug("new data")
             if self.last_ts + self.SAMPLE_INTERVALx2 < stamp:
                 self.last_ts = stamp
             else:
@@ -98,8 +97,8 @@ class CollateNode(rclpy.node.Node):
                 if self.paired_mag_cloud.novel(mag) and self.paired_accel_cloud.novel(accel):
                     self.paired_mag_cloud.add_point(mag)
                     self.paired_accel_cloud.add_point(accel)
-            self.paired_mag_cloud.publish(imu_data.header)
-            self.paired_accel_cloud.publish(imu_data.header)
+                    self.paired_mag_cloud.publish(imu_data.header)
+                    self.paired_accel_cloud.publish(imu_data.header)
             
     def reset(self, req: Trigger_Request, response: Trigger_Response):
         self.all_mag_cloud.reset()
@@ -112,3 +111,6 @@ class CollateNode(rclpy.node.Node):
 def main():
     rclpy.init()
     rclpy.spin(CollateNode())
+
+if __name__=="__main__":
+    main()

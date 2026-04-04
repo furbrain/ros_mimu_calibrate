@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+from itertools import chain
+from typing import Sequence
+
+import numpy as np
+import yaml
+import os
+
+import rclpy
+import rclpy.time
+import rclpy.node
+from mag_cal import Sensor, Axes
+from sensor_msgs.msg import MagneticField, Imu
+from std_srvs.srv import Trigger
+from mimu_calibrate.utils import vector_as_list, list_as_vector
+
+def sensor_from_dct(dct: dict):
+    dct['field_avg'] = None
+    dct['field_std'] = None
+    return Sensor.from_dict(dct)
+
+def flatten(lst: list):
+    return list(chain.from_iterable(lst))
+    
+def check_has_keys(dct: dict, keys:Sequence):
+    parent = dct
+    for key in keys:
+        if key in parent:
+            parent = parent[key]
+        else:
+            return False
+    return True
+
+
+### DELIBERATE DECISION NOT TO USE NODE CLASS OVERRIDE
+
+class RectifyMagNode:
+    def __init__(self, node, sensor_data: dict):
+        self.node = node
+        self.pub = node.create_publisher(MagneticField, "magnetic_rect", 5)
+        self.sub = node.create_subscription(MagneticField, "magnetic_raw", self.callback, 5)
+        self.update_sensor(sensor_data)
+        
+    def update_sensor(self, sensor_data: dict):
+        if check_has_keys(sensor_data, ["calibration", "magnetic", "sensor"]):
+            self.sensor = sensor_from_dct(sensor_data["calibration"]["magnetic"]["sensor"])
+            self.cov = sensor_data["calibration"]["magnetic"].get("cov", [0]*9)
+            self.time_offset = rclpy.time.Duration(seconds = sensor_data["calibration"].get("time_offset",0))
+        else:
+            self.node.get_logger().warn("No Magnetometer data found in calibration file")
+            self.sensor = None
+            self.cov = [0]*9
+            self.time_offset = 0.0
+
+    def callback(self, point: MagneticField):
+        if self.sensor is not None:
+            msg = MagneticField()
+            msg.header = point.header
+            msg.header.stamp = (rclpy.time.Time.from_msg(point.header.stamp) + self.time_offset).to_msg()
+            rect_point = self.sensor.apply(np.array(vector_as_list(point.magnetic_field)))
+            msg.magnetic_field = list_as_vector(rect_point)
+            msg.magnetic_field_covariance = self.cov
+            self.pub.publish(msg)
+
+class RectifyImuNode:
+    def __init__(self, node, sensor_data: dict):
+        self.node = node
+        self.pub = node.create_publisher(Imu, "imu_rect", 5)
+        self.sub = node.create_subscription(Imu, "imu_raw", self.callback, 5)
+        self.update_sensor(sensor_data)
+        
+    def update_sensor(self, sensor_data: dict):
+        if check_has_keys(sensor_data, ["calibration", "accel", "sensor"]):
+            self.sensor = sensor_from_dct(sensor_data["calibration"]["accel"]["sensor"])
+            self.cov = sensor_data["calibration"]["accel"].get("cov", [0]*9)
+            self.time_offset = rclpy.time.Duration(seconds = sensor_data["calibration"].get("time_offset",0))
+            self.node.get_logger().info(str(self.sensor.centre))
+            self.node.get_logger().info(str(self.sensor.transform))
+        else:
+            self.node.get_logger().warn("No Accelerometer data found in calibration file")
+            self.sensor = None
+            self.cov = [0]*9
+            self.time_offset = 0
+        if check_has_keys(sensor_data,["calibration", "gyro"]):
+            self.gyro_cov = sensor_data["calibration"]["gyro"].get("cov", [0]*9)
+            gyro_axes = sensor_data["calibration"]["gyro"].get("axes", "+X+Y+Z")
+            self.gyro_bias = np.array(sensor_data["calibration"]["gyro"].get("bias", [0]*3))
+        else:
+            self.node.get_logger().warn("No Gyro data found in calibration file")
+            self.gyro_cov = [0]*9
+            gyro_axes = "+X+Y+Z"
+            self.gyro_bias = np.zeros((3,))
+        self.gyro_axes = Axes(gyro_axes)
+
+    def callback(self, point: Imu):
+        if self.sensor is not None:
+            msg = Imu()
+            msg.header = point.header
+            msg.header.stamp = (rclpy.time.Time.from_msg(point.header.stamp) + self.time_offset).to_msg()
+            rect_point = self.sensor.apply(np.array(vector_as_list(point.linear_acceleration)))
+            rect_gyro = (np.array(vector_as_list(point.angular_velocity)) - self.gyro_bias)
+            rect_gyro = self.gyro_axes.fix_axes(rect_gyro)
+            msg.linear_acceleration = list_as_vector(rect_point)
+            msg.linear_acceleration_covariance = self.cov
+            msg.angular_velocity = list_as_vector(rect_gyro)
+            msg.angular_velocity_covariance = self.gyro_cov
+            self.pub.publish(msg)
+
+class RectifyNode(rclpy.node.Node):
+    def __init__(self):
+        super().__init__("rectify")
+        self.declare_parameter('cal_file', "")
+        cal_data = self.get_sensor_data()
+        self.mag_node = RectifyMagNode(self, cal_data)
+        self.imu_node = RectifyImuNode(self, cal_data)
+        self.reload_service = self.create_service(Trigger,"~/reload",self.reload)
+
+    def get_sensor_data(self):
+        fname = self.get_parameter("cal_file").value
+        if not fname:
+            fname = os.environ['HOME']+'/.ros/imu_calibration.yaml'
+        with open(fname,"r") as f:
+            cal_data = yaml.safe_load(f)
+        return cal_data
+
+    def reload(self, req:Trigger.Request, rsp:Trigger.Response):
+        cal_data = self.get_sensor_data()
+        self.mag_node.update_sensor(cal_data)
+        self.imu_node.update_sensor(cal_data)
+        rsp.success = True
+        rsp.message = "IMU calibration reloaded"
+
+def main():
+    rclpy.init()
+    node = RectifyNode()
+    rclpy.spin(node)
+    rclpy.shutdown()
+    
+
+if __name__=="__main__":
+    main()
+

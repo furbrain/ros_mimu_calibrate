@@ -21,7 +21,8 @@ launch:
     - node:
         name: collate
         pkg: mimu_calibrate
-        exec: collate
+        exec: collate_node
+        output: screen
         remap:
             - from: imu_raw
               to: "$(var ns)/imu_raw"
