@@ -71,8 +71,8 @@ public:
   // Thresholds: 3× mag (6e-6 T), 3× accel (1.0 m/s²), 3× gyro (0.1 rad/s)
   const std::array<double, NUM_CHANNELS> MAX_READINGS = {
     6e-6, 6e-6, 6e-6,
-    1.0,  1.0,  1.0,
-    0.1,  0.1,  0.1
+    1.5,  1.5,  1.5,
+    0.2,  0.2,  0.2
   };
 
   MovementDetector()
